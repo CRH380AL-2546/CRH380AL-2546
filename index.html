@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新年快乐 2027</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    height: 100vh;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 100%, #1a0033 0%, #060312 60%, #000 100%);
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    user-select: none;
+  }
+
+  canvas {
+    position: fixed;
+    inset: 0;
+    display: block;
+  }
+
+  .box {
+    position: fixed;
+    top: 16%;
+    width: 100%;
+    text-align: center;
+    z-index: 10;
+    pointer-events: none;
+    padding: 0 20px;
+  }
+
+  h1 {
+    font-size: clamp(36px, 8vw, 80px);
+    color: #fff;
+    letter-spacing: 6px;
+    background: linear-gradient(90deg, #ffd700, #ff4757, #ffd700, #ff4757, #ffd700);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shine 3s linear infinite;
+    background-size: 200% auto;
+  }
+
+  .english {
+    margin-top: 18px;
+    color: #fff;
+    font-size: clamp(17px, 3vw, 28px);
+    text-shadow: 0 0 12px #ff6b81;
+    letter-spacing: 2px;
+  }
+
+  .wish-text {
+    margin-top: 18px;
+    color: #eee;
+    font-size: clamp(15px, 2.5vw, 22px);
+    text-shadow: 0 0 12px #ff6b81;
+    min-height: 32px;
+    transition: opacity .28s ease, transform .28s ease;
+  }
+
+  .stats {
+    margin-top: 12px;
+    color: rgba(255,255,255,0.85);
+    font-size: 15px;
+  }
+
+  #count {
+    display: inline-block;
+    font-weight: bold;
+    color: #ffd700;
+  }
+
+  #count.pop {
+    animation: pop .38s cubic-bezier(.2,.9,.3,1.4);
+  }
+
+  .panel {
+    margin-top: 24px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+    pointer-events: auto;
+  }
+
+  input {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 999px;
+    outline: none;
+    font-size: 15px;
+    width: 200px;
+    text-align: center;
+    user-select: text;
+    transition: box-shadow .2s ease;
+  }
+
+  input:focus {
+    box-shadow: 0 0 0 3px rgba(255, 215, 0, .4);
+  }
+
+  button {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #ffd700, #ff4757);
+    color: #fff;
+    font-size: 15px;
+    cursor: pointer;
+    box-shadow: 0 0 16px rgba(255, 71, 87, 0.6);
+    transition: transform .15s, box-shadow .2s;
+  }
+
+  button:hover {
+    box-shadow: 0 0 26px rgba(255, 71, 87, .9);
+    transform: translateY(-1px);
+  }
+
+  button:active {
+    transform: scale(0.94);
+  }
+
+  .tip {
+    margin-top: 18px;
+    color: rgba(255,255,255,0.75);
+    font-size: 14px;
+    transition: opacity .3s ease;
+  }
+
+  @keyframes shine {
+    to { background-position: 200% center; }
+  }
+
+  @keyframes pop {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.7); }
+    100% { transform: scale(1); }
+  }
+</style>
+</head>
+<body>
+  <div class="box">
+    <h1>新年快乐 2027</h1>
+    <div class="english">˚❅⁺ 𝚑𝚊𝚙𝚙𝚢 𝚑𝚊𝚙𝚙𝚢 𝚗𝚎𝚠 𝚢𝚎𝚊𝚛！❅⁺ ˚</div>
+    <div class="wish-text" id="wishText">愿新的一年平安喜乐，万事顺意 ✨</div>
+    <div class="stats">🎆 已点亮烟花：<span id="count">0</span> 朵</div>
+
+    <div class="panel">
+      <input id="nameInput" placeholder="输入你的名字" maxlength="12">
+      <button id="blessBtn">送祝福</button>
+    </div>
+
+    <div class="tip" id="tip">点一下屏幕，会有烟花哦 🎆</div>
+  </div>
+
+  <canvas id="fireworks"></canvas>
+
+<script>
+(function () {
+  const canvas = document.getElementById("fireworks");
+  const ctx = canvas.getContext("2d");
+  const wishText = document.getElementById("wishText");
+  const nameInput = document.getElementById("nameInput");
+  const blessBtn = document.getElementById("blessBtn");
+  const countEl = document.getElementById("count");
+  const tipEl = document.getElementById("tip");
+
+  let W = 0, H = 0;
+
+  function resize() {
+    W = canvas.width = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  /* ---------- 数据 ---------- */
+
+  const COLOR_LIST = [
+    "#ffd700", "#ff6b81", "#4fd1ff", "#b388ff",
+    "#ff9f43", "#7bed9f", "#ff4757", "#ffa502"
+  ];
+
+  const blessings = [
+    "愿你岁岁欢喜，一切顺利 🎉",
+    "新的一年，好运满满 ✨",
+    "平安喜乐，得偿所愿 ❤️",
+    "暴富暴开心，天天都快乐 🌟",
+    "所有美好都奔向你 🎆",
+    "愿所有期待都开花 🌸",
+    "每天都有小开心 😆",
+    "日子闪闪发光 ✨",
+    "烦恼全部走开 💨",
+    "快乐不打烊 🥳"
+  ];
+
+  const clickWords = [
+    "好运 +1", "开心！", "新年快乐～", "闪闪发光",
+    "万事顺意", "哇 🎆", "幸福来袭", "冲呀 2027",
+    "笑口常开", "好运正在路上"
+  ];
+
+  const tips = [
+    "点一下屏幕，会有烟花哦 🎆",
+    "双击可以放超大烟花 💥",
+    "按空格键也可以放烟花",
+    "输入名字，点「送祝福」试试"
+  ];
+
+  const particles = [];
+  const floatTexts = [];
+
+  let fireworkCount = 0;
+  let flash = 0;
+
+  /* ---------- 工具 ---------- */
+
+  function pick(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  }
+
+  function rand(min, max) {
+    return min + Math.random() * (max - min);
+  }
+
+  /* ---------- 烟花粒子 ---------- */
+
+  class Particle {
+    constructor(x, y, color, speed) {
+      this.x = x;
+      this.y = y;
+      this.prevX = x;
+      this.prevY = y;
+
+      const angle = Math.random() * Math.PI * 2;
+      const v = speed * (0.28 + Math.random() * 0.72);
+
+      this.vx = Math.cos(angle) * v;
+      this.vy = Math.sin(angle) * v;
+
+      this.life = 1;
+      this.decay = rand(0.55, 1.15);
+      this.color = color;
+      this.size = rand(1.4, 2.8);
+    }
+
+    update(dt) {
+      this.prevX = this.x;
+      this.prevY = this.y;
+
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+
+      this.vy += 240 * dt;
+      this.vx *= 0.985;
+      this.vy *= 0.985;
+
+      this.life -= this.decay * dt;
+    }
+
+    draw() {
+      const a = Math.max(0, this.life);
+      if (a <= 0) return;
+
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = this.color;
+      ctx.lineWidth = this.size;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(this.prevX, this.prevY);
+      ctx.lineTo(this.x, this.y);
+      ctx.stroke();
+
+      ctx.globalAlpha = a * 0.9;
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  /* ---------- 飘字 ---------- */
+
+  class FloatText {
+    constructor(x, y, text) {
+      this.x = x;
+      this.y = y;
+      this.text = text;
+      this.life = 1;
+    }
+
+    update(dt) {
+      this.y -= 62 * dt;
+      this.life -= 0.85 * dt;
+    }
+
+    draw() {
+      const a = Math.max(0, this.life);
+      if (a <= 0) return;
+
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 22px 'Microsoft YaHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.shadowColor = "#ff6b81";
+      ctx.shadowBlur = 14;
+      ctx.fillText(this.text, this.x, this.y);
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  /* ---------- 爆炸 ---------- */
+
+  function explode(x, y, color, big) {
+    const count = big ? 170 : 70 + Math.floor(Math.random() * 30);
+    const speed = big ? 430 : 265;
+
+    for (let i = 0; i < count; i++) {
+      const c = Math.random() < 0.14 ? "#ffffff" : color;
+      particles.push(new Particle(x, y, c, speed));
+    }
+
+    fireworkCount++;
+    countEl.textContent = fireworkCount;
+    countEl.classList.remove("pop");
+    void countEl.offsetWidth;
+    countEl.classList.add("pop");
+
+    flash = Math.min(1, flash + (big ? 0.95 : 0.5));
+  }
+
+  /* ---------- 用户交互 ---------- */
+
+  function userBoom(x, y, big) {
+    const color = pick(COLOR_LIST);
+    explode(x, y, color, big);
+    addFloat(x, y - 24);
+  }
+
+  function addFloat(x, y) {
+    const word = pick(clickWords);
+    floatTexts.push(new FloatText(x, y, word));
+  }
+
+  /* ---------- 点击 / 双击合并（桌面端） ---------- */
+
+  let clickTimer = null;
+  let lastClickTime = 0;
+  let lastTouchTime = 0;
+
+  window.addEventListener("click", (e) => {
+    if (e.target.closest(".panel")) return;
+
+    // 触屏设备 touchstart 后浏览器可能仍派发 click，忽略
+    if (performance.now() - lastTouchTime < 500) return;
+
+    const x = e.clientX, y = e.clientY;
+    const now = performance.now();
+
+    if (clickTimer && now - lastClickTime < 250) {
+      // 250ms 内第二次点击 → 双击，取消单击并放大烟花
+      clearTimeout(clickTimer);
+      clickTimer = null;
+      userBoom(x, y, true);
+      lastClickTime = 0;
+    } else {
+      if (clickTimer) clearTimeout(clickTimer);
+      clickTimer = setTimeout(() => {
+        clickTimer = null;
+        userBoom(x, y, false);
+      }, 200);
+      lastClickTime = now;
+    }
+  });
+
+  /* ---------- 触摸（移动端） ---------- */
+
+  let touchTimer = null;
+
+  window.addEventListener("touchstart", (e) => {
+    if (e.target.closest(".panel")) return;
+    e.preventDefault();  // 阻止后续 click，避免一次点击炸两次
+
+    const t = e.touches[0];
+    const x = t.clientX, y = t.clientY;
+    const now = performance.now();
+    lastTouchTime = now;
+
+    if (touchTimer && now - lastTouchTime < 250) {
+      clearTimeout(touchTimer);
+      touchTimer = null;
+      userBoom(x, y, true);
+      lastTouchTime = 0;
+    } else {
+      if (touchTimer) clearTimeout(touchTimer);
+      touchTimer = setTimeout(() => {
+        touchTimer = null;
+        userBoom(x, y, false);
+      }, 200);
+    }
+  }, { passive: false });
+
+  /* ---------- 空格放烟花 ---------- */
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" && document.activeElement !== nameInput) {
+      e.preventDefault();
+      const x = rand(W * 0.12, W * 0.88);
+      const y = rand(H * 0.12, H * 0.5);
+      userBoom(x, y, false);
+    }
+  });
+
+  /* ---------- 祝福语 ---------- */
+
+  function setWish(text) {
+    wishText.style.opacity = "0";
+    wishText.style.transform = "translateY(6px)";
+    setTimeout(() => {
+      wishText.textContent = text;
+      wishText.style.opacity = "1";
+      wishText.style.transform = "translateY(0)";
+    }, 220);
+  }
+
+  function sendBlessing() {
+    const name = nameInput.value.trim();
+    const blessing = pick(blessings);
+    const text = name ? `${name}，${blessing}` : blessing;
+    setWish(text);
+
+    const color = pick(COLOR_LIST);
+    explode(W * rand(0.3, 0.7), H * rand(0.15, 0.35), color, true);
+  }
+
+  blessBtn.addEventListener("click", sendBlessing);
+  nameInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") sendBlessing();
+  });
+
+  /* ---------- 提示轮换 ---------- */
+
+  let tipIndex = 0;
+  setInterval(() => {
+    tipIndex = (tipIndex + 1) % tips.length;
+    tipEl.style.opacity = "0";
+    setTimeout(() => {
+      tipEl.textContent = tips[tipIndex];
+      tipEl.style.opacity = "1";
+    }, 200);
+  }, 3600);
+
+  /* ---------- 主循环 ---------- */
+
+  let lastTime = performance.now();
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(6, 3, 18, 0.22)";
+    ctx.fillRect(0, 0, W, H);
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.update(dt);
+      p.draw();
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const t = floatTexts[i];
+      t.update(dt);
+      t.draw();
+      if (t.life <= 0) floatTexts.splice(i, 1);
+    }
+
+    if (flash > 0) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = `rgba(255,255,255,${flash * 0.16})`;
+      ctx.fillRect(0, 0, W, H);
+      flash -= flash * 6 * dt;
+      if (flash < 0.01) flash = 0;
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
